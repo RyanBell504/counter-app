@@ -32,6 +32,9 @@ export class CounterApp extends DDDSuper(I18NMixin(LitElement)) {
         new URL("./locales/counter-app.ar.json", import.meta.url).href +
         "/../",
     });
+    this.count = 0;
+    this.min = 0;
+    this.max = 25;
   }
 
   // Lit reactive properties
@@ -39,6 +42,9 @@ export class CounterApp extends DDDSuper(I18NMixin(LitElement)) {
     return {
       ...super.properties,
       title: { type: String },
+      count: { type: Number, reflect: true },
+      min: { type: Number, reflect: true },
+      max: { type: Number, reflect: true },
     };
   }
 
@@ -49,8 +55,20 @@ export class CounterApp extends DDDSuper(I18NMixin(LitElement)) {
       :host {
         display: block;
         color: var(--ddd-theme-primary);
-        background-color: var(--ddd-theme-accent);
+        background-color: var(--ddd-theme-default-navy60);
         font-family: var(--ddd-font-navigation);
+      }
+      :host([count="18"]) h3 {
+        color: var(--ddd-theme-default-skyBlue);
+      }
+      :host([count="21"]) h3 {
+        color: var(--ddd-theme-default-keystoneYellow);
+      }
+      .maxColor h3 {
+        color: var(--ddd-theme-default-skyMaxLight);
+      }
+      .minColor h3 {
+        color: var(--ddd-theme-default-slateLight);
       }
       .wrapper {
         margin: var(--ddd-spacing-2);
@@ -59,6 +77,9 @@ export class CounterApp extends DDDSuper(I18NMixin(LitElement)) {
       h3 span {
         font-size: var(--counter-app-label-font-size, var(--ddd-font-size-s));
       }
+      button:hover {
+        background-color: var(--ddd-theme-default-slateLight);
+      }
     `];
   }
 
@@ -66,11 +87,69 @@ export class CounterApp extends DDDSuper(I18NMixin(LitElement)) {
   render() {
     return html`
 <div class="wrapper">
-  <h3><span>${this.t.title}:</span> ${this.title}</h3>
-  <slot></slot>
+  <confetti-container id="confetti">
+  <h3>${this.count}</h3>
+  <button @click="${this.decrement}" ?disabled="${this.min === this.count}">-</button>
+  <button @click="${this.increment}" ?disabled="${this.max === this.count}">+</button>
+  <slot></slot></confetti-container>
+  
 </div>`;
   }
 
+  decrement() {
+    this.count--;
+  }
+  increment() {
+    this.count++;
+  }
+
+updated(changedProperties) {
+  if (super.updated) {
+    super.updated(changedProperties);
+  }
+  if (changedProperties.has('count')) {
+    // checks if the count is 21, if it is then it will call the makeItRain method to generate confetti
+    if (this.count === 21) {
+      this.makeItRain();
+    }
+    //using same logic as makeItRain, if the count is max, add the maxColor class to the wrapper to change the color 
+    if (this.count === this.max) {
+      this.shadowRoot.querySelector(".wrapper").classList.add("maxColor");
+    }
+    //remove the color if the coutn is not max
+    else {
+      this.shadowRoot.querySelector(".wrapper").classList.remove("maxColor");
+    }
+    //using same logic as makeItRain, if the count is min, add the minColor class to the wrapper to change the color 
+    if (this.count === this.min) {
+      this.shadowRoot.querySelector(".wrapper").classList.add("minColor");
+    }
+    // removes the color if the count is not min
+    else {
+      this.shadowRoot.querySelector(".wrapper").classList.remove("minColor");
+    }
+  }
+}
+
+makeItRain() {
+  // this is called a dynamic import. It means it won't import the code for confetti until this method is called
+  // the .then() syntax after is because dynamic imports return a Promise object. Meaning the then() code
+  // will only run AFTER the code is imported and available to us
+  import("@haxtheweb/multiple-choice/lib/confetti-container.js").then(
+    (module) => {
+      // This is a minor timing 'hack'. We know the code library above will import prior to this running
+      // The "set timeout 0" means "wait 1 microtask and run it on the next cycle.
+      // this "hack" ensures the element has had time to process in the DOM so that when we set popped
+      // it's listening for changes so it can react
+      setTimeout(() => {
+        // forcibly set the poppped attribute on something with id confetti
+        // while I've said in general NOT to do this, the confetti container element will reset this
+        // after the animation runs so it's a simple way to generate the effect over and over again
+        this.shadowRoot.querySelector("#confetti").setAttribute("popped", "");
+      }, 0);
+    }
+  );
+}
   /**
    * haxProperties integration via file reference
    */
